@@ -227,7 +227,7 @@ Roughly 1,100 LOC came from `mexc-trading-bot@bb87e03`:
 |---|---|
 | `strategies/_indicators_salvaged.py` | The defendant. Copied **verbatim**; do not edit — that is what the code hash catches. |
 | `costs.py` fee lookup | That repo already queried real `makerCommission`/`takerCommission` instead of hardcoding a guess. |
-| `notify.py` | Already speaks the AIQSO `/notify` envelope. |
+| `notify.py` | Already speaks a small JSON alert-webhook envelope (configurable URL + token). |
 | `scripts/check.sh` shape | Its 0/1/3 gate convention, mutation guard, and dependency rule. |
 
 Deliberately **not** taken: all ~2,500 LOC of order placement, and the tkinter

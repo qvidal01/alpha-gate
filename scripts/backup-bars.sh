@@ -10,8 +10,8 @@
 # The captured bars are the single irreplaceable asset in this project. They are
 # gitignored on purpose (they are observations, not source), they cannot be
 # backfilled without destroying the forward-only guarantee the whole harness
-# rests on, and until now they existed in exactly ONE place: /aidata on the capture host
-# — a VM on the hypervisor, the node with the known failing DIMM. A host loss would not
+# rests on, and until now they existed in exactly ONE place: the capture host's local
+# disk. A single-host loss (hardware fault, failed disk, lost VM) would not
 # have damaged the experiment, it would have ENDED it, with no recovery short of
 # restarting the 90-day clock.
 #
@@ -40,8 +40,8 @@ VERIFY_ONLY=0
 
 die3() { echo "UNKNOWN: $*" >&2; exit 3; }
 
-# The NAS is a Synology: it ships `sha256sum` and has no `shasum`, while macOS
-# and this Ubuntu host have `shasum`. Hardcoding either one makes every remote
+# Some NAS appliances ship `sha256sum` and no `shasum`, while macOS has only
+# `shasum`. Hardcoding either one makes every remote
 # hash come back empty, every comparison fail, and the tool report corruption
 # that is not there. Resolve per host instead of assuming.
 REMOTE_SHA='f(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d" " -f1; }; f'
@@ -103,8 +103,8 @@ for f in "$SRC"/*.jsonl; do
   fi
 
   if [ "$VERIFY_ONLY" -eq 0 ]; then
-    # `cat | ssh 'cat >'` rather than scp: this NAS is a Synology, whose SFTP
-    # subsystem refuses an absolute destination path that plainly exists —
+    # `cat | ssh 'cat >'` rather than scp: some NAS appliances ship an SFTP
+    # subsystem that refuses an absolute destination path that plainly exists —
     # "dest open ...: No such file or directory" against a directory you just
     # listed. The pipe never touches SFTP and works.
     if ! ssh -o BatchMode=yes "$DEST_HOST" "cat > '$DEST_DIR/$name'" < "$f" 2>/dev/null; then

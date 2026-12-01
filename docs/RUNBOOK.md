@@ -33,8 +33,8 @@ credentials. A `PASS` justifies more testing, not deployment of capital.
 ## Where it runs
 
 Repository documentation names only an unspecified **capture host** as the system of
-record. `CLAUDE.md` says capture runs there at minute 3 of every hour and logs to
-`/aidata/logs/alpha-gate.log`; `README.md` instead shows a scheduling example at
+record. `CLAUDE.md` says capture runs there at minute 3 of every hour, logging wherever the
+cron entry redirects output; `README.md` instead shows a scheduling example at
 minute 0. The host identity, installed cron entries, notification target, backup
 target, and current process health are not verifiable from the repository.
 

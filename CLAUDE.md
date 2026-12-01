@@ -44,7 +44,8 @@ the gap — or, if it is large enough to matter, seal a fresh trial and restart
 the clock. Never paper over it.
 
 **the capture host is the system of record.** Capture runs there on cron (`3 * * * *`),
-logging to `/aidata/logs/alpha-gate.log`. Do NOT also capture on the Mac —
+logging wherever that cron entry redirects output (the repo does not fix a log path).
+Do NOT also capture on a second machine (e.g. a laptop) —
 two divergent append-only records would have to be reconciled before any
 evaluation, and reconciling them by hand is indistinguishable from backfilling.
 

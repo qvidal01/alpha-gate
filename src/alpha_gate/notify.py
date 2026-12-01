@@ -1,38 +1,34 @@
-"""Single alert sender for the trading bot — posts to the AIQSO /notify router.
+"""Single alert sender for the harness — posts a JSON envelope to an alert webhook.
 
 WHY
 ---
-Six scripts each built their own Telegram sendMessage call, with six formats and
-a hardcoded bot token. That meant no dedup, no topic routing, no delivery
-receipt, and a token in source control. This module replaces all of them.
+The salvaged bot had several scripts each building their own chat-API call, with
+different formats and a hardcoded bot token. That meant no dedup, no routing, no
+delivery receipt, and a token in source control. This module replaces all of them
+with one envelope posted to one configurable webhook (NOTIFY_ROUTER_URL).
 
-THE ROUTER CONTRACT IS MEASURED — DO NOT RE-DERIVE IT
-    - The envelope keys off `domain`, NOT a thread id. Posting {"topic": 169}
-      is not the contract; the router maps (domain, class) -> thread itself.
+THE WEBHOOK CONTRACT — DO NOT RE-DERIVE IT
+    - The envelope keys off `domain` (+ `class`), NOT a chat/thread id; the
+      receiving router maps (domain, class) to a destination itself.
     - `X-Notify-Token` is required and comes from a FILE, deliberately, so the
-      call still resolves under cron's empty environment:
-          /etc/alertmanager/notify_token.secret
-          else WEBHOOK_AUTH_TOKEN in /etc/n8n/n8n.env
+      call still resolves under cron's empty environment. Lookup order:
+      NOTIFY_TOKEN_FILE if set, then the fallbacks in TOKEN_FILES below.
       A wrong token returns 401 {"error":"unauthorized"}.
     - Success is 200 {"routed":true,...}
-    - A 10-minute dedup window returns 200 {"routed":false,"deduped":true} and
-      that IS a delivered outcome — the operator was already told inside the
-      window. Treating it as failure makes an alerter report "not delivered"
-      precisely when it demonstrably was. Accept routed OR deduped.
+    - A dedup window returns 200 {"routed":false,"deduped":true} and that IS a
+      delivered outcome — the operator was already told inside the window.
+      Treating it as failure makes an alerter report "not delivered" precisely
+      when it demonstrably was. Accept routed OR deduped.
 
 CLASSES — this is the noise control
     page   -> wake somebody up. Errors and failed orders only.
-    ticket -> a state change worth reading now (order filled, threshold cross).
-    digest -> routine/heartbeat. Queued and flushed hourly as ONE grouped
-              message per domain, with duplicates collapsed to xN.
+    ticket -> a state change worth reading now (threshold cross, capture gap).
+    digest -> routine/heartbeat; the router may batch these.
     Routine polling output belongs in `digest`, never `ticket`.
 
-⚠️ DOMAIN "trading" IS NOT LIVE YET. The router's table currently knows only
-infra|security|automation|social|clients|business, and an unmapped domain has no
-documented fallback — it may be silently dropped. Do not switch the six scripts
-over until the `trading` domain exists in workflow 9Q3SNpClEImc4MTe and the
-Telegram topic is created. That workflow is under drift detection, so the change
-must go re-export -> deploy-expected.sh -> drift-check.sh --snapshot on 232 AND 370.
+⚠️ The receiving router must know the `domain` you send. An unmapped domain may
+be silently dropped by the router — confirm the mapping exists before relying
+on alerts for a new domain.
 """
 
 import json
@@ -56,6 +52,12 @@ class NotifyError(RuntimeError):
 
 def read_token():
     """Resolve the router token from disk. Returns the token, or raises."""
+    override = os.environ.get("NOTIFY_TOKEN_FILE")
+    if override and os.path.exists(override):
+        with open(override) as fh:
+            tok = fh.read().strip()
+            if tok:
+                return tok
     path = TOKEN_FILES[0]
     if os.path.exists(path):
         with open(path) as fh:
